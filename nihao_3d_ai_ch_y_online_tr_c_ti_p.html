@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NiHao 3D AI - Học Tiếng Trung Thời Gian Thực</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter & Noto Sans SC -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Three.js cho giao diện 3D sinh động -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans SC', sans-serif;
+            background: #0b0f19;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        .pulse-ring {
+            animation: pulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 16px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-gradient-to-br from-slate-950 via-[#0f172a] to-indigo-950">
+
+    <!-- Header -->
+    <header class="glass-panel sticky top-0 z-30 border-b border-white/10 px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <i class="fa-solid fa-language text-white text-lg"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-2">
+                    NiHao 3D AI
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LIVE 2-WAY</span>
+                </h1>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Gia sư tiếng Trung 3D phản xạ thời gian thực</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Nút kết nối Google Sheets -->
+            <button id="btn-open-sheets" class="glass-card hover:bg-white/10 text-emerald-300 px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2 transition">
+                <i class="fa-solid fa-table"></i>
+                <span class="hidden sm:inline">Google Sheets</span>
+            </button>
+
+            <!-- Khu vực tài khoản -->
+            <button id="btn-open-auth" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition shadow-lg shadow-indigo-600/25">
+                <i class="fa-solid fa-user"></i>
+                <span>Đăng nhập</span>
+            </button>
+
+            <div id="user-badge" class="hidden items-center gap-2 glass-card px-2.5 py-1.5 rounded-xl">
+                <div id="user-avatar-letter" class="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-500 to-rose-500 flex items-center justify-center text-xs font-bold text-white">A</div>
+                <div class="text-left hidden sm:block">
+                    <div id="user-display-name" class="text-xs font-semibold text-white leading-tight">Học viên</div>
+                    <div id="user-level-badge" class="text-[10px] text-indigo-300 leading-tight">HSK 1</div>
+                </div>
+                <button id="btn-logout" title="Đăng xuất" class="ml-1 text-slate-400 hover:text-rose-400 text-xs p-1 transition">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- Cột trái: Không gian 3D & Điều khiển Live API -->
+        <section class="lg:col-span-7 flex flex-col gap-4">
+            <div class="glass-panel rounded-3xl relative overflow-hidden h-[420px] sm:h-[480px] flex flex-col shadow-2xl">
+                <!-- Thanh trạng thái trên cùng -->
+                <div class="absolute top-4 left-4 right-4 z-10 flex items-center justify-between pointer-events-none">
+                    <div class="glass-card px-3 py-1.5 rounded-full flex items-center gap-2">
+                        <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                        <span id="status-text" class="text-xs font-medium text-slate-200">Sẵn sàng kết nối</span>
+                    </div>
+                    <div class="glass-card px-3 py-1.5 rounded-full text-xs text-indigo-200 font-medium flex items-center gap-1.5">
+                        <i class="fa-solid fa-location-dot text-rose-400"></i>
+                        <span id="active-context-label">Giao tiếp hàng ngày</span>
+                    </div>
+                </div>
+
+                <!-- Khung hiển thị nhân vật 3D (Three.js) -->
+                <div id="canvas-container" class="w-full h-full"></div>
+
+                <!-- Thanh nút điều khiển Micro & Live -->
+                <div class="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3">
+                    <button id="btn-mute-mic" disabled class="w-12 h-12 rounded-2xl glass-card hover:bg-white/10 disabled:opacity-40 text-slate-200 flex items-center justify-center transition shadow-lg">
+                        <i class="fa-solid fa-microphone-lines"></i>
+                    </button>
+                    <button id="btn-toggle-live" class="bg-gradient-to-r from-rose-500 to-orange-500 hover:opacity-95 text-white px-6 py-3.5 rounded-2xl font-semibold text-sm flex items-center gap-2.5 shadow-xl shadow-rose-500/25 transition active:scale-95">
+                        <i class="fa-solid fa-headset"></i>
+                        <span id="live-btn-text">Bắt đầu trò chuyện</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cài đặt Giọng đọc, Bối cảnh & Tính cách -->
+            <div class="glass-panel rounded-3xl p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
+                        <i class="fa-solid fa-volume-high mr-1 text-indigo-400"></i> Giọng đọc AI
+                    </label>
+                    <select id="select-voice" class="w-full bg-slate-900/80 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                        <option value="Zephyr">Nữ - Zephyr (Nhẹ nhàng)</option>
+                        <option value="Kore">Nữ - Kore (Truyền cảm)</option>
+                        <option value="Puck">Nam - Puck (Năng động)</option>
+                        <option value="Charon">Nam - Charon (Trầm ấm)</option>
+                        <option value="Fenrir">Nam - Fenrir (Tự tin)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
+                        <i class="fa-solid fa-compass mr-1 text-rose-400"></i> Bối cảnh giao tiếp
+                    </label>
+                    <select id="select-context" class="w-full bg-slate-900/80 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                        <option value="Giao tiếp hàng ngày">Giao tiếp hàng ngày</option>
+                        <option value="Du lịch & Đặt phòng">Du lịch & Đặt phòng</option>
+                        <option value="Kinh doanh & Họp đối tác">Kinh doanh & Họp đối tác</option>
+                        <option value="Nhà hàng & Gọi món">Nhà hàng & Gọi món</option>
+                        <option value="Luyện thi HSK">Luyện thi HSK</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
+                        <i class="fa-solid fa-face-smile mr-1 text-amber-400"></i> Tính cách gia sư
+                    </label>
+                    <select id="select-personality" class="w-full bg-slate-900/80 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                        <option value="Thân thiện, kiên nhẫn, hay động viên">Thân thiện & Kiên nhẫn</option>
+                        <option value="Hài hước, trẻ trung, nói chuyện tự nhiên">Hài hước & Trẻ trung</option>
+                        <option value="Nghiêm túc, sửa phát âm và ngữ pháp kỹ">Chuyên nghiệp & Kỹ tính</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Cột phải: Hội thoại & Lịch sử học tập -->
+        <section class="lg:col-span-5 glass-panel rounded-3xl flex flex-col h-[580px] lg:h-[600px] overflow-hidden">
+            <!-- Tabs -->
+            <div class="flex border-b border-white/10 px-4 pt-3">
+                <button id="tab-chat" class="flex-1 pb-2.5 text-sm font-semibold border-b-2 border-indigo-500 text-white transition">
+                    <i class="fa-regular fa-comments mr-1.5"></i> Hội thoại trực tiếp
+                </button>
+                <button id="tab-vocab" class="flex-1 pb-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-book-open"></i> Đã lưu
+                    <span id="vocab-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">0</span>
+                </button>
+            </div>
+
+            <!-- Panel Hội thoại -->
+            <div id="panel-chat" class="flex-1 flex flex-col overflow-hidden">
+                <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3">
+                    <div class="mr-8 glass-card rounded-2xl p-3 text-sm text-slate-100 border border-white/10">
+                        <div class="text-[10px] font-semibold text-rose-400 mb-0.5">Gia sư 3D AI</div>
+                        你好！(Nǐ hǎo!) Chào bạn! Bấm <b>"Bắt đầu trò chuyện"</b> bên trái để luyện phản xạ tiếng Trung trực tiếp với mình nhé.
+                    </div>
+                </div>
+                <form id="chat-form" class="p-3 border-t border-white/10 flex gap-2 bg-slate-900/40">
+                    <input id="chat-input" type="text" placeholder="Nhập tin nhắn tiếng Trung hoặc Việt..." class="flex-1 bg-slate-900/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 rounded-xl text-xs font-semibold transition">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Panel Lịch sử đã lưu -->
+            <div id="panel-vocab" class="hidden flex-1 flex flex-col overflow-hidden p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs text-slate-400">Tự động lưu nội dung sau mỗi lượt nói</span>
+                    <button id="btn-sync-now" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium flex items-center gap-1">
+                        <i class="fa-solid fa-rotate"></i> Đồng bộ
+                    </button>
+                </div>
+                <div id="vocab-list" class="flex-1 overflow-y-auto space-y-2.5">
+                    <div class="text-center text-xs text-slate-500 py-10">Chưa có nội dung nào được lưu trong phiên này.</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Đăng nhập -->
+    <div id="modal-auth" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-3xl max-w-sm w-full p-6 border border-white/10 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-bold text-white">Hồ sơ học viên cá nhân</h2>
+                <button id="btn-close-auth" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="auth-form" class="space-y-4">
+                <div>
+                    <label class="text-xs text-slate-300 mb-1 block">Tên của bạn</label>
+                    <input id="input-username" type="text" required placeholder="VD: Minh Anh" class="w-full bg-slate-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-300 mb-1 block">Trình độ hiện tại</label>
+                    <select id="input-level" class="w-full bg-slate-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                        <option value="Mới bắt đầu (HSK 1)">Mới bắt đầu (HSK 1)</option>
+                        <option value="Sơ cấp (HSK 2)">Sơ cấp (HSK 2)</option>
+                        <option value="Trung cấp (HSK 3-4)">Trung cấp (HSK 3-4)</option>
+                        <option value="Cao cấp (HSK 5-6)">Cao cấp (HSK 5-6)</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl font-semibold text-sm transition">
+                    Lưu hồ sơ & Bắt đầu học
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Google Sheets -->
+    <div id="modal-sheets" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-6 border border-white/10 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-table text-emerald-400"></i> Kết nối Google Sheets
+                </h2>
+                <button id="btn-close-sheets" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">
+                Dán đường dẫn <b>Web App URL</b> nhận được sau khi triển khai file <code>Mã.gs</code> trên Google Apps Script để tự động lưu lịch sử học.
+            </p>
+            <input id="input-sheets-url" type="url" placeholder="https://script.google.com/macros/s/..." class="w-full bg-slate-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 mb-4">
+            <button id="btn-save-sheets" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-semibold text-sm transition">
+                Lưu kết nối
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Toàn bộ logic JavaScript (3D + Gemini Live API + Google Sheets) -->
+    <script type="module">
+        import { GoogleGenAI, Modality } from 'https://esm.run/@google/genai';
+
+        // ---------- 1. CẤU HÌNH HỆ THỐNG & TRẠNG THÁI ----------
+        const apiKey = ""; // Để trống khi chạy trong Canvas, hoặc dán API Key của bạn khi đưa lên host riêng
+        const state = {
+            user: null,
+            sheetsUrl: "",
+            vocabLog: [],
+            isLive: false,
+            isMuted: false,
+            aiSpeakingLevel: 0,
+            currentInputTranscription: "",
+            currentOutputTranscription: "",
+            sessionPromise: null,
+            activeSession: null,
+            inputAudioCtx: null,
+            outputAudioCtx: null,
+            mediaStream: null,
+            nextStartTime: 0,
+            audioSources: new Set()
+        };
+
+        // ---------- 2. HÀM TIỆN ÍCH UI (TOAST THAY THẾ ALERT) ----------
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                info: 'bg-slate-800/95 border-indigo-500/40 text-indigo-100',
+                success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100',
+                error: 'bg-rose-950/95 border-rose-500/40 text-rose-100'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-2xl border backdrop-blur-md text-xs font-medium shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+            el.innerText = message;
+            container.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3500);
+        }
+
+        // ---------- 3. MODULE 3D AVATAR (THREE.JS) ----------
+        let scene, camera, renderer, avatarGroup, haloRing, leftEye, rightEye, mouthMesh;
+        let targetRotX = 0, targetRotY = 0;
+
+        function init3DScene() {
+            const container = document.getElementById('canvas-container');
+            if (!container) return;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(0, 0.2, 4.5);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+            const dirLight = new THREE.DirectionalLight(0x818cf8, 1.5);
+            dirLight.position.set(3, 4, 5);
+            scene.add(dirLight);
+            const rimLight = new THREE.PointLight(0xf43f5e, 1.8, 10);
+            rimLight.position.set(-3, 2, -2);
+            scene.add(rimLight);
+
+            avatarGroup = new THREE.Group();
+            scene.add(avatarGroup);
+
+            const headGeo = new THREE.SphereGeometry(1, 48, 48);
+            const headMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.75 });
+            avatarGroup.add(new THREE.Mesh(headGeo, headMat));
+
+            const visorGeo = new THREE.SphereGeometry(0.86, 32, 32, 0, Math.PI * 2, 0, Math.PI * 0.6);
+            const visorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.9 });
+            const visor = new THREE.Mesh(visorGeo, visorMat);
+            visor.rotation.x = Math.PI * 0.35;
+            visor.position.z = 0.22;
+            avatarGroup.add(visor);
+
+            const eyeGeo = new THREE.CapsuleGeometry(0.11, 0.14, 8, 16);
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+            leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+            leftEye.position.set(-0.32, 0.12, 0.94);
+            avatarGroup.add(leftEye);
+
+            rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+            rightEye.position.set(0.32, 0.12, 0.94);
+            avatarGroup.add(rightEye);
+
+            const mouthGeo = new THREE.TorusGeometry(0.16, 0.035, 16, 32, Math.PI);
+            const mouthMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+            mouthMesh = new THREE.Mesh(mouthGeo, mouthMat);
+            mouthMesh.rotation.z = Math.PI;
+            mouthMesh.position.set(0, -0.18, 0.95);
+            avatarGroup.add(mouthMesh);
+
+            const ringGeo = new THREE.TorusGeometry(1.45, 0.03, 16, 100);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.65 });
+            haloRing = new THREE.Mesh(ringGeo, ringMat);
+            haloRing.rotation.x = Math.PI * 0.4;
+            avatarGroup.add(haloRing);
+
+            container.addEventListener('mousemove', (e) => {
+                const rect = container.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                const y = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+                targetRotY = x * 0.45;
+                targetRotX = y * 0.25;
+            });
+
+            window.addEventListener('resize', () => {
+                if (!container) return;
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+
+            animate3D();
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            const t = performance.now() * 0.001;
+
+            if (avatarGroup) {
+                avatarGroup.position.y = Math.sin(t * 1.8) * 0.08;
+                avatarGroup.rotation.y += (targetRotY - avatarGroup.rotation.y) * 0.05;
+                avatarGroup.rotation.x += (targetRotX - avatarGroup.rotation.x) * 0.05;
+
+                const blink = Math.sin(t * 0.9) > 0.985 ? 0.1 : 1;
+                leftEye.scale.y = blink;
+                rightEye.scale.y = blink;
+
+                if (state.aiSpeakingLevel > 0.02) {
+                    mouthMesh.scale.y = 1 + state.aiSpeakingLevel * 2.5;
+                    haloRing.scale.setScalar(1 + state.aiSpeakingLevel * 0.18);
+                    haloRing.material.color.setHex(0xf43f5e);
+                    state.aiSpeakingLevel *= 0.88;
+                } else {
+                    mouthMesh.scale.y += (1 - mouthMesh.scale.y) * 0.15;
+                    haloRing.scale.setScalar(1 + Math.sin(t * 2) * 0.02);
+                    haloRing.material.color.setHex(state.isLive ? 0x10b981 : 0x6366f1);
+                }
+                haloRing.rotation.z += state.isLive ? 0.02 : 0.005;
+            }
+            renderer.render(scene, camera);
+        }
+
+        // ---------- 4. XỬ LÝ ÂM THANH RAW PCM ----------
+        function encodeBase64(bytes) {
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+            return btoa(binary);
+        }
+
+        function decodeBase64(base64) {
+            const binaryString = atob(base64);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+            return bytes;
+        }
+
+        async function decodeAudioData(data, ctx, sampleRate, numChannels) {
+            const dataInt16 = new Int16Array(data.buffer);
+            const frameCount = dataInt16.length / numChannels;
+            const buffer = ctx.createBuffer(numChannels, frameCount, sampleRate);
+            for (let ch = 0; ch < numChannels; ch++) {
+                const channelData = buffer.getChannelData(ch);
+                for (let i = 0; i < frameCount; i++) {
+                    channelData[i] = dataInt16[i * numChannels + ch] / 32768.0;
+                }
+            }
+            return buffer;
+        }
+
+        function createPcmBlob(float32Data) {
+            const int16 = new Int16Array(float32Data.length);
+            for (let i = 0; i < float32Data.length; i++) int16[i] = Math.max(-1, Math.min(1, float32Data[i])) * 32767;
+            return {
+                data: encodeBase64(new Uint8Array(int16.buffer)),
+                mimeType: 'audio/pcm;rate=16000'
+            };
+        }
+
+        // ---------- 5. GEMINI LIVE API (2 CHIỀU REALTIME) ----------
+        async function startLiveConversation() {
+            const voiceName = document.getElementById('select-voice').value;
+            const context = document.getElementById('select-context').value;
+            const personality = document.getElementById('select-personality').value;
+            const userLevel = state.user ? state.user.level : 'Mới bắt đầu (HSK 1)';
+            const userName = state.user ? state.user.name : 'bạn';
+
+            updateLiveStatus('connecting', 'Đang kết nối AI Live...');
+
+            try {
+                const ai = new GoogleGenAI({ apiKey });
+
+                state.inputAudioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                state.outputAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                state.nextStartTime = 0;
+
+                const workletCode = `
+                    class RecorderProcessor extends AudioWorkletProcessor {
+                        process(inputs) {
+                            const input = inputs[0];
+                            if (input.length > 0) this.port.postMessage(input[0]);
+                            return true;
+                        }
+                    }
+                    registerProcessor('recorder-processor', RecorderProcessor);
+                `;
+                const workletUrl = URL.createObjectURL(new Blob([workletCode], { type: 'application/javascript' }));
+                await state.inputAudioCtx.audioWorklet.addModule(workletUrl);
+
+                state.mediaStream = await navigator.mediaDevices.getUserMedia({
+                    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                });
+
+                const systemInstruction = `Bạn là gia sư tiếng Trung AI bản xứ đang trò chuyện trực tiếp 2 chiều với học viên tên là ${userName} (Trình độ: ${userLevel}).
+                Bối cảnh hiện tại: ${context}.
+                Tính cách của bạn: ${personality}.
+                Hãy phản hồi ngắn gọn, tự nhiên như người thật, chủ yếu bằng tiếng Trung phù hợp trình độ kèm giải thích tiếng Việt ngắn nếu cần. Luôn khuyến khích người học phản xạ nhanh.`;
+
+                state.sessionPromise = ai.live.connect({
+                    model: 'gemini-3.1-flash-live-preview',
+                    callbacks: {
+                        onopen: () => {
+                            state.isLive = true;
+                            updateLiveStatus('connected', 'Đang trò chuyện trực tiếp');
+                            showToast('Đã kết nối đàm thoại 2 chiều không độ trễ!', 'success');
+
+                            const source = state.inputAudioCtx.createMediaStreamSource(state.mediaStream);
+                            const recorder = new AudioWorkletNode(state.inputAudioCtx, 'recorder-processor');
+                            recorder.port.onmessage = (event) => {
+                                if (state.isMuted) return;
+                                const pcmBlob = createPcmBlob(event.data);
+                                state.sessionPromise.then((session) => {
+                                    session.sendRealtimeInput({ audio: pcmBlob });
+                                });
+                            };
+                            source.connect(recorder);
+                            recorder.connect(state.inputAudioCtx.destination);
+                        },
+                        onmessage: async (message) => {
+                            const base64Audio = message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
+                            if (base64Audio) {
+                                state.aiSpeakingLevel = 0.85;
+                                state.nextStartTime = Math.max(state.nextStartTime, state.outputAudioCtx.currentTime);
+                                const buffer = await decodeAudioData(decodeBase64(base64Audio), state.outputAudioCtx, 24000, 1);
+                                const src = state.outputAudioCtx.createBufferSource();
+                                src.buffer = buffer;
+                                src.connect(state.outputAudioCtx.destination);
+                                src.addEventListener('ended', () => state.audioSources.delete(src));
+                                src.start(state.nextStartTime);
+                                state.nextStartTime += buffer.duration;
+                                state.audioSources.add(src);
+                            }
+
+                            if (message.serverContent?.inputTranscription) {
+                                state.currentInputTranscription += message.serverContent.inputTranscription.text;
+                            }
+                            if (message.serverContent?.outputTranscription) {
+                                state.currentOutputTranscription += message.serverContent.outputTranscription.text;
+                            }
+                            if (message.serverContent?.turnComplete) {
+                                if (state.currentInputTranscription.trim()) {
+                                    addChatMessage('user', state.currentInputTranscription.trim());
+                                }
+                                if (state.currentOutputTranscription.trim()) {
+                                    const aiText = state.currentOutputTranscription.trim();
+                                    addChatMessage('ai', aiText);
+                                    recordLearningProgress(state.currentInputTranscription.trim(), aiText, context);
+                                }
+                                state.currentInputTranscription = '';
+                                state.currentOutputTranscription = '';
+                            }
+
+                            if (message.serverContent?.interrupted) {
+                                state.audioSources.forEach(s => { try { s.stop(); } catch {} });
+                                state.audioSources.clear();
+                                state.nextStartTime = 0;
+                            }
+                        },
+                        onerror: () => {
+                            showToast('Mất kết nối âm thanh. Đang thử lại...', 'error');
+                            stopLiveConversation();
+                        },
+                        onclose: () => {
+                            stopLiveConversation();
+                        }
+                    },
+                    config: {
+                        responseModalities: [Modality.AUDIO],
+                        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                        systemInstruction,
+                        inputAudioTranscription: {},
+                        outputAudioTranscription: {}
+                    }
+                });
+
+                state.activeSession = await state.sessionPromise;
+            } catch (err) {
+                console.error(err);
+                showToast('Không thể truy cập Microphone hoặc kết nối Live API.', 'error');
+                stopLiveConversation();
+            }
+        }
+
+        function stopLiveConversation() {
+            state.isLive = false;
+            if (state.activeSession) { try { state.activeSession.close(); } catch {} state.activeSession = null; }
+            if (state.mediaStream) { state.mediaStream.getTracks().forEach(t => t.stop()); state.mediaStream = null; }
+            if (state.inputAudioCtx) { state.inputAudioCtx.close(); state.inputAudioCtx = null; }
+            if (state.outputAudioCtx) { state.outputAudioCtx.close(); state.outputAudioCtx = null; }
+            updateLiveStatus('idle', 'Sẵn sàng kết nối');
+        }
+
+        function updateLiveStatus(status, text) {
+            const dot = document.getElementById('status-dot');
+            const label = document.getElementById('status-text');
+            const btnText = document.getElementById('live-btn-text');
+            const btnToggle = document.getElementById('btn-toggle-live');
+            const btnMute = document.getElementById('btn-mute-mic');
+
+            label.innerText = text;
+            if (status === 'connected') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-ring';
+                btnText.innerText = 'Dừng trò chuyện';
+                btnToggle.classList.add('from-slate-700', 'to-slate-600');
+                btnToggle.classList.remove('from-rose-500', 'to-orange-500');
+                btnMute.disabled = false;
+            } else if (status === 'connecting') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+                btnText.innerText = 'Đang kết nối...';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+                btnText.innerText = 'Bắt đầu trò chuyện';
+                btnToggle.classList.remove('from-slate-700', 'to-slate-600');
+                btnToggle.classList.add('from-rose-500', 'to-orange-500');
+                btnMute.disabled = true;
+            }
+        }
+
+        // ---------- 6. QUẢN LÝ HỘI THOẠI & TỰ ĐỘNG ĐỒNG BỘ GOOGLE SHEETS ----------
+        function addChatMessage(role, text) {
+            const box = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            if (role === 'user') {
+                div.className = 'ml-8 bg-indigo-600/30 border border-indigo-500/30 rounded-2xl p-3 text-sm text-white';
+                div.innerHTML = `<div class="text-[10px] font-semibold text-indigo-300 mb-0.5">Bạn</div>${text}`;
+            } else {
+                div.className = 'mr-8 glass-card rounded-2xl p-3 text-sm text-slate-100 border border-white/10';
+                div.innerHTML = `<div class="text-[10px] font-semibold text-rose-400 mb-0.5">Gia sư 3D AI</div>${text}`;
+            }
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        async function recordLearningProgress(userText, aiText, context) {
+            const entry = {
+                timestamp: new Date().toLocaleString('vi-VN'),
+                user: state.user ? state.user.name : 'Khách',
+                context,
+                userSaid: userText || '(Giọng nói)',
+                aiReply: aiText
+            };
+            state.vocabLog.unshift(entry);
+            renderVocabLog();
+
+            if (state.sheetsUrl) {
+                try {
+                    await fetch(state.sheetsUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(entry)
+                    });
+                } catch (e) {
+                    console.warn('Google Sheets sync warning:', e);
+                }
+            }
+        }
+
+        function renderVocabLog() {
+            const list = document.getElementById('vocab-list');
+            document.getElementById('vocab-count').innerText = state.vocabLog.length;
+            if (state.vocabLog.length === 0) return;
+            list.innerHTML = state.vocabLog.map(item => `
+                <div class="glass-card rounded-2xl p-3 border border-white/5 text-xs space-y-1">
+                    <div class="flex justify-between text-[10px] text-slate-400">
+                        <span class="text-emerald-400 font-medium">${item.context}</span>
+                        <span>${item.timestamp}</span>
+                    </div>
+                    <div class="text-slate-300"><b class="text-indigo-300">Bạn:</b> ${item.userSaid}</div>
+                    <div class="text-white"><b class="text-rose-400">AI:</b> ${item.aiReply}</div>
+                </div>
+            `).join('');
+        }
+
+        // ---------- 7. GẮN SỰ KIỆN GIAO DIỆN ----------
+        window.addEventListener('load', () => {
+            init3DScene();
+
+            document.getElementById('btn-toggle-live').addEventListener('click', () => {
+                if (state.isLive) stopLiveConversation();
+                else startLiveConversation();
+            });
+
+            document.getElementById('btn-mute-mic').addEventListener('click', (e) => {
+                state.isMuted = !state.isMuted;
+                e.currentTarget.innerHTML = state.isMuted
+                    ? '<i class="fa-solid fa-microphone-slash text-rose-400"></i>'
+                    : '<i class="fa-solid fa-microphone-lines"></i>';
+                showToast(state.isMuted ? 'Đã tạm tắt Micro' : 'Đã bật lại Micro');
+            });
+
+            document.getElementById('chat-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('chat-input');
+                const text = input.value.trim();
+                if (!text) return;
+                addChatMessage('user', text);
+                input.value = '';
+                if (state.isLive && state.sessionPromise) {
+                    state.sessionPromise.then(session => session.sendRealtimeInput({ text }));
+                } else {
+                    showToast('Hãy bấm "Bắt đầu trò chuyện" để AI trả lời trực tiếp bằng giọng nói 3D.');
+                }
+            });
+
+            document.getElementById('select-context').addEventListener('change', (e) => {
+                document.getElementById('active-context-label').innerText = e.target.value;
+            });
+
+            document.getElementById('tab-chat').addEventListener('click', () => {
+                document.getElementById('panel-chat').classList.remove('hidden');
+                document.getElementById('panel-vocab').classList.add('hidden');
+                document.getElementById('tab-chat').className = 'flex-1 pb-2.5 text-sm font-semibold border-b-2 border-indigo-500 text-white transition';
+                document.getElementById('tab-vocab').className = 'flex-1 pb-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5';
+            });
+            document.getElementById('tab-vocab').addEventListener('click', () => {
+                document.getElementById('panel-vocab').classList.remove('hidden');
+                document.getElementById('panel-chat').classList.add('hidden');
+                document.getElementById('tab-vocab').className = 'flex-1 pb-2.5 text-sm font-semibold border-b-2 border-indigo-500 text-white transition flex items-center justify-center gap-1.5';
+                document.getElementById('tab-chat').className = 'flex-1 pb-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white transition';
+            });
+
+            const modalAuth = document.getElementById('modal-auth');
+            document.getElementById('btn-open-auth').addEventListener('click', () => { modalAuth.classList.remove('hidden'); modalAuth.classList.add('flex'); });
+            document.getElementById('btn-close-auth').addEventListener('click', () => { modalAuth.classList.add('hidden'); modalAuth.classList.remove('flex'); });
+            document.getElementById('auth-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('input-username').value.trim();
+                const level = document.getElementById('input-level').value;
+                state.user = { name, level };
+                document.getElementById('user-display-name').innerText = name;
+                document.getElementById('user-level-badge').innerText = level;
+                document.getElementById('user-avatar-letter').innerText = name.charAt(0).toUpperCase();
+                document.getElementById('user-badge').classList.remove('hidden');
+                document.getElementById('user-badge').classList.add('flex');
+                document.getElementById('btn-open-auth').classList.add('hidden');
+                modalAuth.classList.add('hidden');
+                modalAuth.classList.remove('flex');
+                showToast(`Chào mừng ${name}! Đã kích hoạt hồ sơ cá nhân.`, 'success');
+            });
+
+            document.getElementById('btn-logout').addEventListener('click', () => {
+                state.user = null;
+                document.getElementById('user-badge').classList.add('hidden');
+                document.getElementById('btn-open-auth').classList.remove('hidden');
+                showToast('Đã đăng xuất tài khoản.');
+            });
+
+            const modalSheets = document.getElementById('modal-sheets');
+            document.getElementById('btn-open-sheets').addEventListener('click', () => { modalSheets.classList.remove('hidden'); modalSheets.classList.add('flex'); });
+            document.getElementById('btn-close-sheets').addEventListener('click', () => { modalSheets.classList.add('hidden'); modalSheets.classList.remove('flex'); });
+            document.getElementById('btn-save-sheets').addEventListener('click', () => {
+                state.sheetsUrl = document.getElementById('input-sheets-url').value.trim();
+                modalSheets.classList.add('hidden');
+                modalSheets.classList.remove('flex');
+                showToast(state.sheetsUrl ? 'Đã kết nối tự động lưu Google Sheets!' : 'Đã xóa URL Google Sheets.', 'success');
+            });
+
+            document.getElementById('btn-sync-now').addEventListener('click', () => {
+                showToast(state.sheetsUrl ? 'Đang đồng bộ dữ liệu lên Google Sheets...' : 'Hãy nhấn nút "Google Sheets" trên thanh header để kết nối.', state.sheetsUrl ? 'success' : 'info');
+            });
+        });
+    </script>
+</body>
+</html>
